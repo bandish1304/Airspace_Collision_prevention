@@ -15,6 +15,7 @@ from src.gnn import (
 from src.gnn.future_tuning import verify_candidate_pair_alignment
 from src.features.model_inputs import TIME_TO_CPA_CAP_SECONDS
 from src.gnn.data import NODE_FEATURES
+from src.gnn.radius_study import graph_statistics, pair_fingerprint
 
 
 def _pair(time, a, b, lateral_nm, vertical_m, time_to_cpa, altitude_b=1_000.0):
@@ -136,6 +137,35 @@ class TestGraphSAGEEdgeClassifier(unittest.TestCase):
 
 
 class TestSparseSnapshotToGraph(unittest.TestCase):
+    def test_message_radius_changes_edges_not_prediction_pairs(self):
+        snapshot = pd.DataFrame([
+            {
+                "icao24": name, "snapshot_time": 100, "time_position": 100,
+                "latitude": latitude, "longitude": -118.0, "velocity": 70.0,
+                "true_track": 90.0, "on_ground": False,
+                "baro_altitude": 1000.0, "geo_altitude": 1000.0,
+            }
+            for name, latitude in (("aaaaaa", 33.0), ("bbbbbb", 33.2), ("cccccc", 33.3))
+        ])
+        labels = pd.DataFrame({
+            "snapshot_time": [100, 100],
+            "icao24_a": ["aaaaaa", "bbbbbb"], "icao24_b": ["bbbbbb", "cccccc"],
+            "future_conflict": [1, 0],
+            "future_conflict_status": ["positive", "negative"],
+        })
+        graphs = [sparse_snapshot_to_graph(snapshot, labels, radius) for radius in (10, 15, 20)]
+        self.assertEqual([graph.edge_index.size(1) // 2 for graph in graphs], [1, 2, 3])
+        for graph in graphs[1:]:
+            self.assertTrue(torch.equal(graph.edge_label_index, graphs[0].edge_label_index))
+            self.assertTrue(torch.equal(graph.pair_attr, graphs[0].pair_attr))
+            self.assertEqual(pair_fingerprint([graph]), pair_fingerprint([graphs[0]]))
+        counts = graph_statistics(graphs).iloc[1]
+        self.assertEqual(counts["edges"], 2)
+        self.assertAlmostEqual(counts["average_degree"], 4 / 3)
+        self.assertAlmostEqual(counts["density"], 2 / 3)
+        with self.assertRaisesRegex(ValueError, "positive and finite"):
+            sparse_snapshot_to_graph(snapshot, labels, 0)
+
     def test_graph_uses_sparse_candidate_edges_and_prediction_time_features(self):
         snapshot = pd.DataFrame(
             [

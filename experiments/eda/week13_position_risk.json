@@ -1,0 +1,34 @@
+{
+  "window_id": "session_05",
+  "session_file": "states_socal_session_1791427160_07-39PM.csv",
+  "selection_rule": "first, midpoint-nearest, and last snapshots within the central ten minutes; earlier snapshot wins midpoint ties",
+  "display_window_start_utc": "2026-10-08T02:49:12.500000+00:00",
+  "display_window_end_utc": "2026-10-08T02:59:12.500000+00:00",
+  "model": "GraphSAGE (tuned)",
+  "threshold": 0.9339784979820251,
+  "snapshots": [
+    {
+      "snapshot_time": 1791427759,
+      "snapshot_utc": "2026-10-08T02:49:19+00:00",
+      "usable_aircraft": 167,
+      "scored_known_label_pairs": 785,
+      "displayed_pairs_at_or_above_threshold": 31
+    },
+    {
+      "snapshot_time": 1791428051,
+      "snapshot_utc": "2026-10-08T02:54:11+00:00",
+      "usable_aircraft": 169,
+      "scored_known_label_pairs": 790,
+      "displayed_pairs_at_or_above_threshold": 33
+    },
+    {
+      "snapshot_time": 1791428351,
+      "snapshot_utc": "2026-10-08T02:59:11+00:00",
+      "usable_aircraft": 152,
+      "scored_known_label_pairs": 573,
+      "displayed_pairs_at_or_above_threshold": 28
+    }
+  ],
+  "scores_sha256": "3f7e8435a76042a614ca44c125366a5bd281bf10b456c241781bccc71ed9a9c1",
+  "session_sha256": "f00cc715c78a190168e45fa003af488c1ca5b13775e6e2be8ca703db9dd449cd"
+}

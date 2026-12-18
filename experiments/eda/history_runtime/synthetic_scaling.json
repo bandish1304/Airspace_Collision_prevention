@@ -1,0 +1,525 @@
+{
+  "scope": "One current synthetic snapshot and 29 preceding one-second snapshots. Timed from in-memory states to scores on identical predefined 15 NM outside-proximity cases. Includes model-specific pair/history preparation, graph construction for GraphSAGE, and scoring; excludes input generation, initial candidate selection, model loading and warmup.",
+  "limitations": "Synthetic uniform traffic and constant-velocity straight-line trajectories, not real aviation data. No ground-truth onset labels or predictive accuracy are measured. History is rebuilt from scratch, not maintained incrementally. The pipelines use the existing 50 NM pair-observation generator and do not establish deployment latency or sparse-graph advantage.",
+  "repeats": 3,
+  "hardware": {
+    "platform": "Windows-11-10.0.26200-SP0",
+    "processor": "Intel64 Family 6 Model 126 Stepping 5, GenuineIntel",
+    "torch_threads": 1,
+    "threadpools": [
+      {
+        "user_api": "blas",
+        "internal_api": "openblas",
+        "num_threads": 1,
+        "prefix": "libscipy_openblas",
+        "filepath": "C:\\Users\\bandish1304\\Desktop\\Airspace collision prevention\\.venv\\Lib\\site-packages\\numpy.libs\\libscipy_openblas64_-63c857e738469261263c764a36be9436.dll",
+        "version": "0.3.31.188.0",
+        "threading_layer": "pthreads",
+        "architecture": "SkylakeX"
+      },
+      {
+        "user_api": "openmp",
+        "internal_api": "openmp",
+        "num_threads": 1,
+        "prefix": "vcomp",
+        "filepath": "vcomp140.dll (local path omitted)",
+        "version": null
+      },
+      {
+        "user_api": "blas",
+        "internal_api": "openblas",
+        "num_threads": 1,
+        "prefix": "libscipy_openblas",
+        "filepath": "C:\\Users\\bandish1304\\Desktop\\Airspace collision prevention\\.venv\\Lib\\site-packages\\scipy.libs\\libscipy_openblas-f07f5a5d207a3a47104dca54d6d0c86a.dll",
+        "version": "0.3.28",
+        "threading_layer": "pthreads",
+        "architecture": "SkylakeX"
+      },
+      {
+        "user_api": "openmp",
+        "internal_api": "openmp",
+        "num_threads": 1,
+        "prefix": "libiomp",
+        "filepath": "C:\\Users\\bandish1304\\Desktop\\Airspace collision prevention\\.venv\\Lib\\site-packages\\torch\\lib\\libiomp5md.dll",
+        "version": null
+      },
+      {
+        "user_api": "openmp",
+        "internal_api": "openmp",
+        "num_threads": 1,
+        "prefix": "libiomp",
+        "filepath": "C:\\Users\\bandish1304\\Desktop\\Airspace collision prevention\\.venv\\Lib\\site-packages\\torch\\lib\\libiompstubs5md.dll",
+        "version": null
+      }
+    ]
+  },
+  "versions": {
+    "python": "3.12.5",
+    "torch": "2.14.1+cpu",
+    "sklearn": "1.9.1"
+  },
+  "source_sha256": {
+    "history_runtime.py": "ef6f61b4a7b0f563404bfc28654f683c7205f3e703af12e143e72aec6fa43235",
+    "history_runtime_scaling.py": "aee1a754e5ddce05f8e67560a729ba6217d674031cfc909568a1211b6c40d07a"
+  },
+  "runs": [
+    {
+      "aircraft": 100,
+      "graph_edges": 65,
+      "candidate_pairs": 64,
+      "repeat": 1,
+      "model": "Logistic regression",
+      "preparation_seconds": 0.029316899948753417,
+      "scoring_seconds": 0.002254700055345893,
+      "total_seconds": 0.03157160000409931
+    },
+    {
+      "aircraft": 100,
+      "graph_edges": 65,
+      "candidate_pairs": 64,
+      "repeat": 1,
+      "model": "History GraphSAGE",
+      "preparation_seconds": 0.6043031000299379,
+      "scoring_seconds": 0.03777079994324595,
+      "total_seconds": 0.6420738999731839
+    },
+    {
+      "aircraft": 100,
+      "graph_edges": 65,
+      "candidate_pairs": 64,
+      "repeat": 1,
+      "model": "TFT",
+      "preparation_seconds": 0.6571664999937639,
+      "scoring_seconds": 0.05753360001835972,
+      "total_seconds": 0.7147001000121236
+    },
+    {
+      "aircraft": 100,
+      "graph_edges": 65,
+      "candidate_pairs": 64,
+      "repeat": 2,
+      "model": "History GraphSAGE",
+      "preparation_seconds": 0.6820320000406355,
+      "scoring_seconds": 0.030322999926283956,
+      "total_seconds": 0.7123549999669194
+    },
+    {
+      "aircraft": 100,
+      "graph_edges": 65,
+      "candidate_pairs": 64,
+      "repeat": 2,
+      "model": "TFT",
+      "preparation_seconds": 0.8397400999674574,
+      "scoring_seconds": 0.06396790000144392,
+      "total_seconds": 0.9037079999689013
+    },
+    {
+      "aircraft": 100,
+      "graph_edges": 65,
+      "candidate_pairs": 64,
+      "repeat": 2,
+      "model": "Logistic regression",
+      "preparation_seconds": 0.03223169990815222,
+      "scoring_seconds": 0.00224609998986125,
+      "total_seconds": 0.03447779989801347
+    },
+    {
+      "aircraft": 100,
+      "graph_edges": 65,
+      "candidate_pairs": 64,
+      "repeat": 3,
+      "model": "TFT",
+      "preparation_seconds": 0.6819296999601647,
+      "scoring_seconds": 0.060813800082542,
+      "total_seconds": 0.7427435000427067
+    },
+    {
+      "aircraft": 100,
+      "graph_edges": 65,
+      "candidate_pairs": 64,
+      "repeat": 3,
+      "model": "Logistic regression",
+      "preparation_seconds": 0.028824100038036704,
+      "scoring_seconds": 0.0028741999994963408,
+      "total_seconds": 0.031698300037533045
+    },
+    {
+      "aircraft": 100,
+      "graph_edges": 65,
+      "candidate_pairs": 64,
+      "repeat": 3,
+      "model": "History GraphSAGE",
+      "preparation_seconds": 0.6463027999270707,
+      "scoring_seconds": 0.03556760004721582,
+      "total_seconds": 0.6818703999742866
+    },
+    {
+      "aircraft": 250,
+      "graph_edges": 376,
+      "candidate_pairs": 373,
+      "repeat": 1,
+      "model": "Logistic regression",
+      "preparation_seconds": 0.044897599960677326,
+      "scoring_seconds": 0.0038029999705031514,
+      "total_seconds": 0.04870059993118048
+    },
+    {
+      "aircraft": 250,
+      "graph_edges": 376,
+      "candidate_pairs": 373,
+      "repeat": 1,
+      "model": "History GraphSAGE",
+      "preparation_seconds": 0.93213009997271,
+      "scoring_seconds": 0.04281250003259629,
+      "total_seconds": 0.9749426000053063
+    },
+    {
+      "aircraft": 250,
+      "graph_edges": 376,
+      "candidate_pairs": 373,
+      "repeat": 1,
+      "model": "TFT",
+      "preparation_seconds": 0.9407714999979362,
+      "scoring_seconds": 0.27292210003361106,
+      "total_seconds": 1.2136936000315472
+    },
+    {
+      "aircraft": 250,
+      "graph_edges": 376,
+      "candidate_pairs": 373,
+      "repeat": 2,
+      "model": "History GraphSAGE",
+      "preparation_seconds": 0.9591960000107065,
+      "scoring_seconds": 0.040841200039722025,
+      "total_seconds": 1.0000372000504285
+    },
+    {
+      "aircraft": 250,
+      "graph_edges": 376,
+      "candidate_pairs": 373,
+      "repeat": 2,
+      "model": "TFT",
+      "preparation_seconds": 0.9630356999114156,
+      "scoring_seconds": 0.6737621000502259,
+      "total_seconds": 1.6367977999616414
+    },
+    {
+      "aircraft": 250,
+      "graph_edges": 376,
+      "candidate_pairs": 373,
+      "repeat": 2,
+      "model": "Logistic regression",
+      "preparation_seconds": 0.16246480005793273,
+      "scoring_seconds": 0.010833000065758824,
+      "total_seconds": 0.17329780012369156
+    },
+    {
+      "aircraft": 250,
+      "graph_edges": 376,
+      "candidate_pairs": 373,
+      "repeat": 3,
+      "model": "TFT",
+      "preparation_seconds": 4.045825900044292,
+      "scoring_seconds": 0.9778657000279054,
+      "total_seconds": 5.023691600072198
+    },
+    {
+      "aircraft": 250,
+      "graph_edges": 376,
+      "candidate_pairs": 373,
+      "repeat": 3,
+      "model": "Logistic regression",
+      "preparation_seconds": 0.2362610000418499,
+      "scoring_seconds": 0.015021499944850802,
+      "total_seconds": 0.2512824999867007
+    },
+    {
+      "aircraft": 250,
+      "graph_edges": 376,
+      "candidate_pairs": 373,
+      "repeat": 3,
+      "model": "History GraphSAGE",
+      "preparation_seconds": 3.040597900049761,
+      "scoring_seconds": 0.11941119993571192,
+      "total_seconds": 3.160009099985473
+    },
+    {
+      "aircraft": 500,
+      "graph_edges": 1337,
+      "candidate_pairs": 1325,
+      "repeat": 1,
+      "model": "Logistic regression",
+      "preparation_seconds": 0.2394310999661684,
+      "scoring_seconds": 0.0046156999887898564,
+      "total_seconds": 0.24404679995495826
+    },
+    {
+      "aircraft": 500,
+      "graph_edges": 1337,
+      "candidate_pairs": 1325,
+      "repeat": 1,
+      "model": "History GraphSAGE",
+      "preparation_seconds": 2.9973690999904647,
+      "scoring_seconds": 0.06807439995463938,
+      "total_seconds": 3.065443499945104
+    },
+    {
+      "aircraft": 500,
+      "graph_edges": 1337,
+      "candidate_pairs": 1325,
+      "repeat": 1,
+      "model": "TFT",
+      "preparation_seconds": 2.047940199961886,
+      "scoring_seconds": 1.060974600026384,
+      "total_seconds": 3.10891479998827
+    },
+    {
+      "aircraft": 500,
+      "graph_edges": 1337,
+      "candidate_pairs": 1325,
+      "repeat": 2,
+      "model": "History GraphSAGE",
+      "preparation_seconds": 2.0317715000128374,
+      "scoring_seconds": 0.07948730001226068,
+      "total_seconds": 2.111258800025098
+    },
+    {
+      "aircraft": 500,
+      "graph_edges": 1337,
+      "candidate_pairs": 1325,
+      "repeat": 2,
+      "model": "TFT",
+      "preparation_seconds": 2.0535417000064626,
+      "scoring_seconds": 0.9115710000041872,
+      "total_seconds": 2.96511270001065
+    },
+    {
+      "aircraft": 500,
+      "graph_edges": 1337,
+      "candidate_pairs": 1325,
+      "repeat": 2,
+      "model": "Logistic regression",
+      "preparation_seconds": 0.07922409998718649,
+      "scoring_seconds": 0.002924600034020841,
+      "total_seconds": 0.08214870002120733
+    },
+    {
+      "aircraft": 500,
+      "graph_edges": 1337,
+      "candidate_pairs": 1325,
+      "repeat": 3,
+      "model": "TFT",
+      "preparation_seconds": 1.8444666999857873,
+      "scoring_seconds": 1.1410800999728963,
+      "total_seconds": 2.9855467999586836
+    },
+    {
+      "aircraft": 500,
+      "graph_edges": 1337,
+      "candidate_pairs": 1325,
+      "repeat": 3,
+      "model": "Logistic regression",
+      "preparation_seconds": 0.10410609992686659,
+      "scoring_seconds": 0.003097300068475306,
+      "total_seconds": 0.1072033999953419
+    },
+    {
+      "aircraft": 500,
+      "graph_edges": 1337,
+      "candidate_pairs": 1325,
+      "repeat": 3,
+      "model": "History GraphSAGE",
+      "preparation_seconds": 1.8727344000944868,
+      "scoring_seconds": 0.0645988000323996,
+      "total_seconds": 1.9373332001268864
+    },
+    {
+      "aircraft": 1000,
+      "graph_edges": 5418,
+      "candidate_pairs": 5349,
+      "repeat": 1,
+      "model": "Logistic regression",
+      "preparation_seconds": 0.26597840001340955,
+      "scoring_seconds": 0.0033431999618187547,
+      "total_seconds": 0.2693215999752283
+    },
+    {
+      "aircraft": 1000,
+      "graph_edges": 5418,
+      "candidate_pairs": 5349,
+      "repeat": 1,
+      "model": "History GraphSAGE",
+      "preparation_seconds": 6.255058199982159,
+      "scoring_seconds": 0.2238872000016272,
+      "total_seconds": 6.478945399983786
+    },
+    {
+      "aircraft": 1000,
+      "graph_edges": 5418,
+      "candidate_pairs": 5349,
+      "repeat": 1,
+      "model": "TFT",
+      "preparation_seconds": 6.228008899954148,
+      "scoring_seconds": 3.8907272999640554,
+      "total_seconds": 10.118736199918203
+    },
+    {
+      "aircraft": 1000,
+      "graph_edges": 5418,
+      "candidate_pairs": 5349,
+      "repeat": 2,
+      "model": "History GraphSAGE",
+      "preparation_seconds": 6.112445299979299,
+      "scoring_seconds": 0.27372199995443225,
+      "total_seconds": 6.386167299933732
+    },
+    {
+      "aircraft": 1000,
+      "graph_edges": 5418,
+      "candidate_pairs": 5349,
+      "repeat": 2,
+      "model": "TFT",
+      "preparation_seconds": 6.3410621000221,
+      "scoring_seconds": 3.7742903999751434,
+      "total_seconds": 10.115352499997243
+    },
+    {
+      "aircraft": 1000,
+      "graph_edges": 5418,
+      "candidate_pairs": 5349,
+      "repeat": 2,
+      "model": "Logistic regression",
+      "preparation_seconds": 0.2710792999714613,
+      "scoring_seconds": 0.0037668999284505844,
+      "total_seconds": 0.2748461998999119
+    },
+    {
+      "aircraft": 1000,
+      "graph_edges": 5418,
+      "candidate_pairs": 5349,
+      "repeat": 3,
+      "model": "TFT",
+      "preparation_seconds": 6.168807299924083,
+      "scoring_seconds": 3.780526800081134,
+      "total_seconds": 9.949334100005217
+    },
+    {
+      "aircraft": 1000,
+      "graph_edges": 5418,
+      "candidate_pairs": 5349,
+      "repeat": 3,
+      "model": "Logistic regression",
+      "preparation_seconds": 0.26326440006960183,
+      "scoring_seconds": 0.004304700065404177,
+      "total_seconds": 0.267569100135006
+    },
+    {
+      "aircraft": 1000,
+      "graph_edges": 5418,
+      "candidate_pairs": 5349,
+      "repeat": 3,
+      "model": "History GraphSAGE",
+      "preparation_seconds": 5.9673537000780925,
+      "scoring_seconds": 0.19332040008157492,
+      "total_seconds": 6.160674100159667
+    }
+  ],
+  "summary": [
+    {
+      "aircraft": 100,
+      "model": "History GraphSAGE",
+      "graph_edges": 65,
+      "candidate_pairs": 64,
+      "mean_seconds": 0.6787664333047966,
+      "std_seconds": 0.035243215104418926
+    },
+    {
+      "aircraft": 100,
+      "model": "Logistic regression",
+      "graph_edges": 65,
+      "candidate_pairs": 64,
+      "mean_seconds": 0.03258256664654861,
+      "std_seconds": 0.0016425422468574697
+    },
+    {
+      "aircraft": 100,
+      "model": "TFT",
+      "graph_edges": 65,
+      "candidate_pairs": 64,
+      "mean_seconds": 0.7870505333412439,
+      "std_seconds": 0.10199672279689226
+    },
+    {
+      "aircraft": 250,
+      "model": "History GraphSAGE",
+      "graph_edges": 376,
+      "candidate_pairs": 373,
+      "mean_seconds": 1.7116629666804026,
+      "std_seconds": 1.254367301125419
+    },
+    {
+      "aircraft": 250,
+      "model": "Logistic regression",
+      "graph_edges": 376,
+      "candidate_pairs": 373,
+      "mean_seconds": 0.15776030001385757,
+      "std_seconds": 0.10218080538816239
+    },
+    {
+      "aircraft": 250,
+      "model": "TFT",
+      "graph_edges": 376,
+      "candidate_pairs": 373,
+      "mean_seconds": 2.6247276666884622,
+      "std_seconds": 2.0883067916991016
+    },
+    {
+      "aircraft": 500,
+      "model": "History GraphSAGE",
+      "graph_edges": 1337,
+      "candidate_pairs": 1325,
+      "mean_seconds": 2.3713451666990295,
+      "std_seconds": 0.6073647180535122
+    },
+    {
+      "aircraft": 500,
+      "model": "Logistic regression",
+      "graph_edges": 1337,
+      "candidate_pairs": 1325,
+      "mean_seconds": 0.1444662999905025,
+      "std_seconds": 0.08714437146239971
+    },
+    {
+      "aircraft": 500,
+      "model": "TFT",
+      "graph_edges": 1337,
+      "candidate_pairs": 1325,
+      "mean_seconds": 3.0198580999858677,
+      "std_seconds": 0.07779916433779953
+    },
+    {
+      "aircraft": 1000,
+      "model": "History GraphSAGE",
+      "graph_edges": 5418,
+      "candidate_pairs": 5349,
+      "mean_seconds": 6.341928933359061,
+      "std_seconds": 0.16368240553226732
+    },
+    {
+      "aircraft": 1000,
+      "model": "Logistic regression",
+      "graph_edges": 5418,
+      "candidate_pairs": 5349,
+      "mean_seconds": 0.2705789666700487,
+      "std_seconds": 0.0037979959848624054
+    },
+    {
+      "aircraft": 1000,
+      "model": "TFT",
+      "graph_edges": 5418,
+      "candidate_pairs": 5349,
+      "mean_seconds": 10.061140933306888,
+      "std_seconds": 0.09684233751825432
+    }
+  ]
+}

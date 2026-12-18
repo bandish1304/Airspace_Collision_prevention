@@ -29,6 +29,7 @@ from torch_geometric.data import Data
 # model_inputs, shared with the baselines, so both models see the same rows.
 from src.features.model_inputs import MODEL_FEATURES, feature_names, prepare_model_inputs
 from src.graph.sparse_graph import (
+    CANDIDATE_RADIUS_NM,
     build_candidate_edges,
     build_edge_features,
     build_nodes,
@@ -103,9 +104,12 @@ def pair_feature_names(include_label_features: bool = True) -> list[str]:
 
 
 def sparse_snapshot_to_graph(
-    snapshot: pd.DataFrame, future_labels: pd.DataFrame | None = None
+    snapshot: pd.DataFrame, future_labels: pd.DataFrame | None = None,
+    message_radius_nm: float = CANDIDATE_RADIUS_NM,
 ) -> Data:
     """Convert one snapshot to a sparse PyG graph, optionally with future labels."""
+    if not np.isfinite(message_radius_nm) or message_radius_nm <= 0:
+        raise ValueError("Message-passing radius must be positive and finite.")
     nodes = build_nodes(snapshot)
     node_values = nodes[NODE_FEATURES].to_numpy(dtype=float)
 
@@ -123,7 +127,16 @@ def sparse_snapshot_to_graph(
     else:
         pair_values = np.empty((0, len(MODEL_FEATURES)), dtype=np.float32)
 
-    message_a, message_b = index_a.copy(), index_b.copy()
+    if message_radius_nm == CANDIDATE_RADIUS_NM:
+        message_a, message_b = index_a.copy(), index_b.copy()
+    else:
+        message_a, message_b = build_candidate_edges(nodes, radius_nm=message_radius_nm)
+        if len(message_a):
+            message_features = build_edge_features(nodes, message_a, message_b)
+            finite_messages = np.isfinite(
+                message_features[MODEL_FEATURES].to_numpy(dtype=float)
+            ).all(axis=1)
+            message_a, message_b = message_a[finite_messages], message_b[finite_messages]
     edge_labels = None
     if future_labels is not None:
         required = {

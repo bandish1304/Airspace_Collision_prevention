@@ -1,0 +1,56 @@
+{
+  "target": "First observed entry after window end and within 60 seconds; current pair outside 5 NM and 1000 ft region.",
+  "label_policy": "Existing future_conflict labels: new position for observed positives; negatives require paired follow-up through horizon with no gap over 30 s.",
+  "positive_tracking_gap_caveat": "The existing labeler accepts observed positives even if an earlier tracking gap occurred; exact continuous-time onset cannot be verified.",
+  "window_selection": "30 past/current observations with at most 30 seconds between observations; no future observation count required.",
+  "training_target": "Existing model trained on any proximity within the next six observations, not the new 60-second onset target; no retraining.",
+  "candidate_radius_nm": 50,
+  "validation_threshold": 0.7762741,
+  "audits": {
+    "validation": {
+      "status_counts": {
+        "negative": 429854,
+        "ongoing_excluded": 3899,
+        "positive": 1448,
+        "unknown_current_separation": 0,
+        "unknown_incomplete_followup": 65404
+      },
+      "eligible_windows": 431302,
+      "eligible_positives": 1448,
+      "eligible_negatives": 429854,
+      "eligible_snapshots": 138,
+      "history_windows": 500605,
+      "reused_scores": 397790,
+      "newly_scored": 33512,
+      "spot_checked": 100,
+      "max_score_error": 3.784441943849304e-10
+    },
+    "test": {
+      "status_counts": {
+        "negative": 249421,
+        "ongoing_excluded": 2052,
+        "positive": 850,
+        "unknown_current_separation": 0,
+        "unknown_incomplete_followup": 39068
+      },
+      "eligible_windows": 250271,
+      "eligible_positives": 850,
+      "eligible_negatives": 249421,
+      "eligible_snapshots": 134,
+      "history_windows": 291391,
+      "reused_scores": 229828,
+      "newly_scored": 20443,
+      "spot_checked": 100,
+      "max_score_error": 7.567596438384783e-09
+    }
+  },
+  "sha256": {
+    "checkpoint": "0b82133b90e83f6ef851f0608467c1c618ae2265f0a751172220fc90f1d8d610",
+    "validation_scores": "98b0ca2017ce3b86175491c299e582238b5b2d679fd022320f086a794cac8a26",
+    "test_scores": "1533babe0a2ac3223f2b7b825dab72e676b10f8891909378c43fcf3900b7e0e4",
+    "validation_labels": "e495f073dd3c4a2b73bf8646dfd2fb00951aaff2e8b62556e6060a31a366a01a",
+    "test_labels": "66a644910c5e164431ad8f496999262ce961acbcdd53b9a8c970ab66adff5ea3",
+    "manifest": "05aa131abef8d38a9a5141d2886241cc3c5d69ca0f6e2e0ba17209fef86104a6",
+    "label_audit": "c5151d73690fbbe5e4f4a324849964e0ada9f4c7e8bb21ac5dcd009c0b342e3b"
+  }
+}

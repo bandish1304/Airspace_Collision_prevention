@@ -1,0 +1,66 @@
+{
+  "source": "Existing Week 10 predictions; no model training or full rescoring",
+  "shared_target": "future_conflict",
+  "threshold_rule": "5:1 cost selected on aligned validation predictions",
+  "thresholds": {
+    "GraphSAGE (tuned)": 0.9339784979820251,
+    "TFT (tuned)": 0.7762741
+  },
+  "windows": {
+    "validation": {
+      "shared_label": "future_conflict (new conflict within 60 s, GNN definition)",
+      "gnn_pairs": 186418,
+      "gnn_positive_pairs": 3195,
+      "gnn_snapshots": 167,
+      "tft_windows": 403376,
+      "tft_positive_windows": 4513,
+      "aligned_pairs": 85023,
+      "aligned_positive_pairs": 1324,
+      "aligned_snapshots": 133,
+      "gnn_pair_coverage": 0.45608793142293125,
+      "gnn_positives_without_tft_window": 1871,
+      "tft_windows_outside_gnn_pairs": 318353,
+      "tft_already_risky_among_aligned": 0,
+      "label_agreement": {
+        "both_positive": 1322,
+        "future_conflict_only": 2,
+        "tft_target_only": 273,
+        "both_negative": 83426
+      }
+    },
+    "test": {
+      "shared_label": "future_conflict (new conflict within 60 s, GNN definition)",
+      "gnn_pairs": 105856,
+      "gnn_positive_pairs": 1577,
+      "gnn_snapshots": 166,
+      "tft_windows": 234282,
+      "tft_positive_windows": 2442,
+      "aligned_pairs": 52549,
+      "aligned_positive_pairs": 791,
+      "aligned_snapshots": 134,
+      "gnn_pair_coverage": 0.4964196644498186,
+      "gnn_positives_without_tft_window": 786,
+      "tft_windows_outside_gnn_pairs": 181733,
+      "tft_already_risky_among_aligned": 0,
+      "label_agreement": {
+        "both_positive": 791,
+        "future_conflict_only": 0,
+        "tft_target_only": 137,
+        "both_negative": 51621
+      }
+    }
+  },
+  "sha256": {
+    "models\\future_graphsage.pt": "134ed43ebc9d5c6545cc7ec75771f42a67f592877f5d57e60ad8f3cfcda54685",
+    "models\\week9_tft\\week9_tft_best.ckpt": "0b82133b90e83f6ef851f0608467c1c618ae2265f0a751172220fc90f1d8d610",
+    "experiments\\eda\\week10_thresholds.json": "b7c9d8b7b6941cb282c6b8cfd949d19d522d248047df6be057058eef90577c14",
+    "experiments\\eda\\week10_test_alignment.json": "95e7a526c9021621c91cc5fc9824884ce7a207dc6e7ea392e79ae8095c16e90e",
+    "experiments\\eda\\week10_shared_harness_metrics.csv": "55507753a2a276b1d94fa5230f9fc89937339f092ee90e41132f6cd907526093",
+    "data\\processed\\week10_comparison\\gnn_validation_predictions.csv": "7da3d90c5d87c47a4360a1469abf13c03352b4d55e22fff9dc5a508b85f0844e",
+    "data\\processed\\week10_comparison\\tft_validation_predictions.csv": "98b0ca2017ce3b86175491c299e582238b5b2d679fd022320f086a794cac8a26",
+    "data\\processed\\week10_comparison\\aligned_validation_predictions.csv": "9d5151dd4b3a3fe4f64d85801149c7ea1409090f7bbf4ec93bae0bf1435f1ba2",
+    "data\\processed\\graphsage_tuning\\test_predictions.csv": "3f7e8435a76042a614ca44c125366a5bd281bf10b456c241781bccc71ed9a9c1",
+    "data\\processed\\week10_comparison\\tft_test_predictions.csv": "1533babe0a2ac3223f2b7b825dab72e676b10f8891909378c43fcf3900b7e0e4",
+    "data\\processed\\week10_comparison\\aligned_test_predictions.csv": "b7db0e0203dcdfd1cc381d90b69901f98ef2a4cb50121be7eb3becbbbf3deb83"
+  }
+}
