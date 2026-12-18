@@ -1000,3 +1000,6 @@ The individual measurements and settings are in
 Run `python -m src.evaluation.history_runtime_scaling` with a scikit-learn
 version compatible with the logistic checkpoint. It refuses to overwrite an
 existing report.
+
+The tracked NTSB accident-data CSV and JSON contain text redactions requested
+by the project owner. They are not byte-identical to the original source.
