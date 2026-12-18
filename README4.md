@@ -588,3 +588,611 @@ Observations:
 - The test set is used only after settings and the best training epoch have been selected with validation data.
 - The final probability file contains aircraft IDs and snapshot times, so every score can be traced to its candidate pair.
 - The same-pair check makes the GraphSAGE and logistic-regression comparison reproducible and fair.
+
+## Phases 4–6 in Simple Words
+
+### Phase 4 — Sparse Interaction Graph
+
+Phase 4 builds a graph where each aircraft is a node and nearby aircraft are connected by edges. It uses a 15 NM search radius to keep the graph sparse, then measures how many candidate pairs and future conflicts the graph captures.
+
+### Phase 5 — Logistic Regression Baseline
+
+Phase 5 trains logistic regression to predict whether a candidate pair will enter a proximity conflict within 60 seconds. It gives each pair a probability and chooses the alarm threshold using validation data only, keeping the test set for final evaluation.
+
+### Phase 6 — GraphSAGE Model
+
+Phase 6 trains GraphSAGE to represent each aircraft using its current features and information from nearby aircraft. An edge classifier then predicts a future-conflict probability for each candidate pair, using the same pairs as logistic regression for a fair comparison.
+## Phase 7 — Evaluate Prediction Quality and Ranking
+
+### Step 1 — Evaluate both models on the same held-out test scenarios
+
+**Simple words:** Both models are scored on exactly the same test pairs (105,856 pairs, 1,577 real future conflicts, the same pairs confirmed in Phase 6 Step 7). Each uses a threshold chosen on validation data only, so the test set is never used to tune anything.
+
+**Command:** `python -m src.evaluation.compare_models` (code: `src/evaluation/compare_models.py`; output: `data/processed/graphsage_tuning/test_comparison.csv`). The GraphSAGE threshold is fitted on validation predictions from the saved model and written to `graphsage_threshold.json`.
+
+| Model | Threshold | Flagged | Precision | Recall | F1 | Average precision |
+|---|---|---|---|---|---|---|
+| Logistic regression (6 features) | 0.1557 | 2,860 | 0.383 | 0.695 | 0.494 | 0.439 |
+| Logistic regression (4 features, reference) | 0.0417 | 0 | 0.000 | 0.000 | 0.000 | 0.026 |
+| GraphSAGE | 0.9340 | 4,311 | 0.264 | 0.720 | 0.386 | 0.244 |
+
+**Observations:**
+- On this task logistic regression is the stronger model (F1 0.494 vs 0.386, AP 0.439 vs 0.244). GraphSAGE has slightly higher recall but flags more pairs, so precision is lower.
+- This matches the professor's concern: the six-feature baseline sees lateral distance and vertical separation, which nearly define the label.
+- The four-feature baseline is near random, so GraphSAGE has to be judged against both the strong and the weak baseline.
+- Thresholds, ranking, lead time and traffic-condition analysis are covered in the next Phase 7 steps.
+
+### Step 2 — Report precision, recall, F1 and average precision
+
+**Simple words:** Precision asks "of the pairs we flagged, how many were real conflicts?", recall asks "of the real conflicts, how many did we catch?", and F1 combines the two. Average precision (AP) scores the whole ranking of probabilities and does not depend on a threshold. Accuracy is not reported because only about 1.5% of test pairs are positive, so a model that flags nothing would look about 98.5% accurate.
+
+The values are the ones in the Step 1 table, computed on the same 105,856 test pairs (1,577 positive). The counts behind them:
+
+| Model | True positives | False positives | Missed (FN) | True negatives |
+|---|---|---|---|---|
+| Logistic regression (6 features) | 1,096 | 1,764 | 481 | 102,515 |
+| GraphSAGE | 1,136 | 3,175 | 441 | 101,104 |
+
+**Observations:**
+- GraphSAGE catches 40 more real conflicts (1,136 vs 1,096) but raises 1,411 more false alarms (3,175 vs 1,764), which is why its precision and F1 are lower.
+- AP is also lower for GraphSAGE (0.244 vs 0.439), so the gap is in the ranking itself and not just in the threshold.
+
+### Step 3 — Report the decision threshold and how it was selected
+
+**Simple words:** A decision threshold converts a probability into an alert: a pair is flagged when its probability is at least the threshold. Each threshold was selected using validation data only, then held fixed while evaluating the test set.
+
+The shared rule chooses the validation threshold with the lowest normalized cost, `(5 × false negatives + false positives) / (5 × number of validation positives)`. This assigns a missed conflict five times the cost of a false alarm. Logistic regression's six-feature threshold is **0.1557**; GraphSAGE's is **0.9340**. The four-feature logistic-regression reference threshold is **0.0417**. The thresholds differ because each model produces differently calibrated probability scores; the numeric values should not be compared as if they were measures of model quality.
+
+**Observations:**
+- GraphSAGE's threshold was calculated from validation predictions made by the saved model, not from test labels or test metrics.
+- The chosen thresholds and their validation-only provenance are saved in `logreg_threshold.json` and `graphsage_threshold.json` (the four-feature threshold is in `logreg_no_distance_threshold.json`).
+
+### Step 4 — Calculate Recall@5 and Recall@10 for ranked candidate pairs
+
+**Simple words:** Each model ranks candidate pairs separately within every test snapshot, from highest to lowest predicted probability. Recall@K measures how many of all positive pair-snapshot cases appear in the top K of their snapshot; Precision@K is the fraction of selected top-K pair-snapshot cases that are positive. If a snapshot has fewer than K candidates, all its candidates are selected. Ties are resolved by aircraft IDs for repeatable results.
+
+| Model | Recall@5 | Precision@5 | Recall@10 | Precision@10 |
+|---|---:|---:|---:|---:|
+| Logistic regression (6 features) | 0.285 | 0.550 | 0.478 | 0.464 |
+| Logistic regression (4 features, reference) | 0.010 | 0.020 | 0.022 | 0.022 |
+| GraphSAGE | 0.115 | 0.222 | 0.272 | 0.264 |
+
+These are micro-aggregated across 166 test snapshots: hits in the per-snapshot top K divided by all 1,577 positive pair-snapshot cases for Recall@K, and hits divided by all selected pairs for Precision@K. Repeated appearances across snapshots count as separate cases here; encounter-level deduplication will be addressed separately.
+
+The ranking metrics are also saved in `data/processed/graphsage_tuning/test_comparison.csv` by rerunning `python -m src.evaluation.compare_models`.
+
+### Step 5 — Define per-snapshot ranking and repeated-alert handling
+
+**Simple words:** At each snapshot, rank all eligible candidate pairs by predicted conflict probability, highest first. Break exact probability ties by the two aircraft IDs in ascending order. Select up to the first 5 or 10 pairs for the corresponding top-K metrics; snapshots are not pooled together because each is a separate airspace decision.
+
+For encounter-level alert reporting, treat a pair as unordered (the same two aircraft are one encounter regardless of ID column order). Group consecutive alerts for that pair into one alert episode when the gap between alert snapshots is at most 30 seconds; a gap greater than 30 seconds starts a new episode. Count only the first alert in each episode, and credit an episode as a detection if at least one of its alert rows has a positive future-conflict label. Apply the same 30-second gap rule to positive rows to identify separate labeled conflict episodes, consistent with Phase 4. A single encounter must not be counted repeatedly just because it triggered alerts in multiple snapshots.
+
+The Recall@5/10 and Precision@5/10 values in Step 4 are snapshot-level metrics and intentionally count repeated pair appearances as separate pair-snapshot cases. The 30-second deduplication rule is for encounter-level alert, false-positive and lead-time reporting in subsequent steps; those measures must not be inferred from the current top-K values.
+
+### Step 6 — Report false positives per 10-minute window
+
+**Simple words:** An alert is a candidate pair whose probability meets its model's validation-selected threshold. Alerts for the same unordered aircraft pair are grouped into one alert episode when consecutive alerts are no more than 30 seconds apart. An episode is a false positive if none of its rows has a positive future-conflict label.
+
+The test session contains three non-overlapping 10-minute windows, anchored at its first test snapshot; the final window is partial. False-positive alert episodes by window:
+
+| Model | Window 1 | Window 2 | Window 3 | Mean per window |
+|---|---:|---:|---:|---:|
+| Logistic regression (6 features) | 138 | 120 | 94 | 117.3 |
+| Logistic regression (4 features, reference) | 0 | 0 | 0 | 0.0 |
+| GraphSAGE | 152 | 175 | 125 | 150.7 |
+
+The four-feature reference's zero false alerts are because it produced no thresholded alerts; it also detected no conflict episodes. These counts are saved in `data/processed/graphsage_tuning/test_false_positives_by_window.csv`.
+
+### Step 7 — Calculate average lead time before observed conflict onset
+
+**Simple words:** The label files say a conflict will occur within 60 seconds, but do not record its exact onset time. To estimate onset, inspect the test session's observed aircraft states and mark the first snapshot where the pair is at or below both separation limits (5 NM lateral and 1,000 ft vertical). Group repeated breach snapshots for the same unordered pair into one conflict episode; a gap greater than 30 seconds starts another episode. Because observations are discrete and irregular, this is the first *observed* breach time, not an exact continuous-time onset.
+
+For each model, a thresholded alert row with a positive future-conflict label is matched to the next observed onset for that pair within the 60-second forecast horizon. Repeated qualifying predictions for one pair/onset count as one detected episode. Lead time is `observed onset snapshot time − earliest qualifying alert snapshot time`; the mean is reported only over detected episodes, not missed conflicts.
+
+| Model | Observed conflict episodes | Detected episodes | Mean lead time |
+|---|---:|---:|---:|
+| Logistic regression (6 features) | 460 | 300 | 41.4 s |
+| Logistic regression (4 features, reference) | 460 | 0 | Not available |
+| GraphSAGE | 460 | 312 | 41.6 s |
+
+The event counts and average lead times are saved in `data/processed/graphsage_tuning/test_alert_event_metrics.csv`. Both output files are regenerated by `python -m src.evaluation.compare_models`.
+
+### Step 8 — Compare performance under different traffic conditions
+
+**Simple words:** The test data supports a low/high traffic comparison. For each prediction snapshot, traffic is the number of unique aircraft in the cleaned state data. Split the 166 evaluated snapshots at their median of 161 aircraft: low traffic is at or below 161; high traffic is above 161. Keep each model's overall validation-selected threshold fixed in both groups; do not tune thresholds on the test subsets.
+
+| Model | Traffic | Snapshots | Candidate pairs | Positive pairs | Precision | Recall | F1 | Average precision |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Logistic regression (6 features) | Low (≤161 aircraft) | 96 | 54,747 | 813 | 0.394 | 0.675 | 0.497 | 0.472 |
+| Logistic regression (6 features) | High (>161 aircraft) | 70 | 51,109 | 764 | 0.373 | 0.716 | 0.491 | 0.413 |
+| Logistic regression (4 features, reference) | Low | 96 | 54,747 | 813 | 0.000 | 0.000 | 0.000 | 0.025 |
+| Logistic regression (4 features, reference) | High | 70 | 51,109 | 764 | 0.000 | 0.000 | 0.000 | 0.027 |
+| GraphSAGE | Low | 96 | 54,747 | 813 | 0.272 | 0.717 | 0.395 | 0.256 |
+| GraphSAGE | High | 70 | 51,109 | 764 | 0.255 | 0.724 | 0.377 | 0.235 |
+
+The test labels are rare in both groups (about 1.5% positive). Accuracy is therefore not used as a standalone measure; the comparison reports precision, recall, F1 and average precision instead. These traffic-stratified metrics are saved in `data/processed/graphsage_tuning/test_traffic_condition_metrics.csv` and regenerated by `python -m src.evaluation.compare_models`.
+
+### Step 9 — Report only measured results; do not rely on accuracy alone
+
+**Simple words:** All values in this Phase 7 report are from completed runs of `python -m src.evaluation.compare_models` and the resulting saved CSV files; no placeholder or estimated model scores are presented as experiment results. Because the positive class is rare (1,577 of 105,856 test pairs, about 1.5%), accuracy is not used alone. The comparison reports precision, recall, F1 and average precision, with ranking, false-alert, lead-time and traffic-stratified measures where computed.
+
+The reported outputs are `test_comparison.csv`, `test_false_positives_by_window.csv`, `test_alert_event_metrics.csv`, and `test_traffic_condition_metrics.csv` in `data/processed/graphsage_tuning/`. Rerun the comparison command to reproduce them from the saved model, predictions, validation thresholds and test-session data.
+
+## Phase 8 — Create the Ranked Conflict Output
+
+### Steps 1–2 — Rank candidate pairs and show probabilities and current separation
+
+**Simple words:** The ranking function orders candidate aircraft pairs from highest to lowest predicted conflict probability within each snapshot. Its output shows each pair's rank, aircraft IDs, probability, current lateral separation in nautical miles, current vertical separation in feet, and the actual future-conflict label.
+
+Run `python -m src.evaluation.ranked_conflicts` to generate the full ranked test output at `data/processed/graphsage_tuning/ranked_test_pairs.csv`. The function is `rank_candidate_pairs` in `src/evaluation/ranked_conflicts.py`; it checks that each predicted pair has matching current-separation features and sorts equal probabilities by aircraft IDs for deterministic ranks.
+
+### Steps 3–4 — Time-to-conflict availability
+
+The output does **not** claim a predicted time to conflict. The model predicts whether a conflict will occur within the next 60 seconds, not its exact onset time, and the dataset has no separate time-to-conflict model. The observed future-conflict label can be used to evaluate a prediction retrospectively, but it is not an advance estimate of time-to-conflict; therefore no time-to-conflict value is shown in the ranked output.
+
+### Step 5 — Compare top-ranked pairs with observed future conflicts
+
+For a readable example, the table below uses snapshot **1791427688** (2026-10-08 02:48:08 UTC), selected by a fixed rule: the evaluated test snapshot with the most positive future-conflict labels, with the earliest snapshot breaking ties. “Actual conflict within 60 s” is the held-out label, determined from later observations; it is ground truth, not a model prediction.
+
+| Model | Rank | Aircraft pair | Predicted probability | Current lateral | Current vertical | Actual conflict within 60 s |
+|---|---:|---|---:|---:|---:|---|
+| Logistic regression | 1 | a2a6ad–a814bc | 0.819 | 5.35 NM | 375 ft | Yes |
+| Logistic regression | 2 | a2036b–a2afe1 | 0.789 | 5.32 NM | 150 ft | Yes |
+| Logistic regression | 3 | a01012–a1272d | 0.708 | 5.72 NM | 400 ft | Yes |
+| Logistic regression | 4 | a2dddf–aadbe1 | 0.706 | 1.71 NM | 1,200 ft | No |
+| Logistic regression | 5 | ad60d8–adbabd | 0.642 | 5.89 NM | 75 ft | Yes |
+| GraphSAGE | 1 | a2dddf–aadbe1 | 0.989 | 1.71 NM | 1,200 ft | No |
+| GraphSAGE | 2 | a7e580–a82824 | 0.986 | 0.74 NM | 1,225 ft | No |
+| GraphSAGE | 3 | a2a6ad–a814bc | 0.986 | 5.35 NM | 375 ft | Yes |
+| GraphSAGE | 4 | a24931–a658d8 | 0.984 | 1.62 NM | 1,550 ft | No |
+| GraphSAGE | 5 | ad554c–ad8e69 | 0.984 | 3.37 NM | 1,300 ft | No |
+
+This example shows that a high score is not always a future conflict; the actual label column makes that comparison visible. The same-snapshot top-10 example is saved at `data/processed/graphsage_tuning/ranked_test_example.csv`.
+
+**Deliverable:** The full ranked output and sample table use actual saved test predictions and current separation features. The full file contains one ranked row per model and candidate pair-snapshot.
+
+### Phase 7 Deliverable — Test-Set Model Comparison
+
+**Simple words:** This table compares logistic regression and GraphSAGE on the same held-out test pairs. Logistic regression has higher precision, F1 and average precision, while GraphSAGE has slightly higher recall.
+
+| Model | Precision | Recall | F1 | Average precision |
+|---|---:|---:|---:|---:|
+| Logistic regression (6 features) | 0.383 | 0.695 | 0.494 | 0.439 |
+| GraphSAGE | 0.264 | 0.720 | 0.386 | 0.244 |
+
+Both models were evaluated on the same 105,856 test pairs, including 1,577 positive pairs. Thresholds were selected on validation data only; the four-feature logistic-regression reference is available in the full Phase 7 results above.
+
+## Phase 9 — Benchmark Computational Practicality and Scaling
+
+### Steps 1–3 and 6–7 — Scenarios, candidate counts and plots
+
+**Simple words:** The real held-out session contains only 152–173 aircraft per snapshot, so it cannot provide real snapshots at N=250, 500 or 1,000. The larger sizes below are controlled synthetic scenarios, generated uniformly within a 250-by-250-NM area with fixed seeds. They are runtime tests only—not real traffic and not predictive-quality experiments.
+
+For each N, exhaustive pairs are `N(N−1)/2`. Sparse candidate edges are unique unordered aircraft pairs within the configured 15 NM radius:
+
+| Aircraft N | Exhaustive pairs | Sparse candidate edges | Candidate reduction |
+|---:|---:|---:|---:|
+| 100 | 4,950 | 65 | 98.7% |
+| 250 | 31,125 | 376 | 98.8% |
+| 500 | 124,750 | 1,337 | 98.9% |
+| 1,000 | 499,500 | 5,418 | 98.9% |
+
+### Steps 4–5 — Repeated runtime measurements
+
+Each fixed scenario was run seven times after one unrecorded warm-up. Values below are mean ± sample standard deviation in milliseconds per snapshot. Exhaustive construction includes node cleaning, enumeration of all unordered pairs, and pair-feature construction; sparse construction includes graph building, candidate-edge features, feature scaling and PyG graph conversion. Inference is timed separately, and end-to-end is construction plus model inference. Timings are local CPU measurements and will vary with hardware and load.
+
+| N | Pipeline | Construction (ms) | Inference (ms) | End-to-end (ms) |
+|---:|---|---:|---:|---:|
+| 100 | Exhaustive + logistic regression | 19.3 ± 1.7 | 1.8 ± 0.4 | 21.1 ± 1.7 |
+| 100 | Sparse graph + GraphSAGE | 17.7 ± 1.2 | 1.1 ± 0.5 | 18.8 ± 1.7 |
+| 250 | Exhaustive + logistic regression | 33.4 ± 0.6 | 3.3 ± 0.9 | 36.7 ± 1.3 |
+| 250 | Sparse graph + GraphSAGE | 19.0 ± 1.5 | 1.2 ± 0.1 | 20.3 ± 1.6 |
+| 500 | Exhaustive + logistic regression | 112.1 ± 5.9 | 9.4 ± 0.9 | 121.6 ± 6.1 |
+| 500 | Sparse graph + GraphSAGE | 22.7 ± 2.8 | 2.5 ± 0.4 | 25.1 ± 3.2 |
+| 1,000 | Exhaustive + logistic regression | 525.0 ± 7.9 | 29.1 ± 1.2 | 554.2 ± 7.4 |
+| 1,000 | Sparse graph + GraphSAGE | 28.2 ± 2.5 | 8.3 ± 0.6 | 36.4 ± 2.4 |
+
+The plot `data/processed/graphsage_tuning/scaling_benchmark.png` shows aircraft count against exhaustive/sparse candidate counts and end-to-end runtime (error bars show run-to-run standard deviation).
+
+**Measurement scope:** This is a practical pipeline timing comparison, not a pure model-architecture comparison: the exhaustive path constructs and scores every pair with the saved logistic-regression pipeline; the sparse path constructs 15 NM edges and scores them with the saved GraphSAGE model. The six-feature logistic model was trained on the sparse-eligible candidate distribution; its scores outside the 15 NM training range are timed only and must not be interpreted as valid predictions. Synthetic scenarios have no labels, so no synthetic predictive-quality results are claimed.
+
+### Step 8 — Compare measured end-to-end performance
+
+The exhaustive pair count follows the expected quadratic formula and grows from 4,950 to 499,500. In these fixed-seed synthetic scenarios, the sparse graph grows from 65 to 5,418 edges; its end-to-end measured time at N=1,000 is 36.4 ± 2.4 ms, compared with 554.2 ± 7.4 ms for exhaustive pair evaluation on this machine. These results are specific to the generated spatial density, 15 NM radius, implementations and hardware; graph construction and message passing are included in the sparse cost.
+
+### Step 9 — Report prediction quality alongside speed
+
+Efficiency must be considered with predictive quality from **real held-out test data**, not the synthetic benchmark. On the shared real test set, logistic regression had precision 0.383, recall 0.695, F1 0.494 and AP 0.439; GraphSAGE had precision 0.264, recall 0.720, F1 0.386 and AP 0.244. Thus this benchmark does not establish that the faster sparse pipeline is more accurate; the real-data quality trade-off remains as reported in Phase 7.
+
+Run `python -m src.evaluation.benchmark_scaling` to reproduce the experiment. It writes seven-repeat measurements to `scaling_benchmark_runs.csv`, summary means and standard deviations to `scaling_benchmark_summary.csv`, and the plot to `scaling_benchmark.png`, all under `data/processed/graphsage_tuning/`.
+
+## Phase 10 — Results and Conclusion
+
+### Research question and motivation
+
+This study asks: **Can graph-based modeling of surrounding air-traffic interactions improve early identification and ranking of future proximity conflicts compared with evaluating aircraft pairs independently?** Early warnings could help prioritize controller attention, while a sparse graph could avoid scoring every possible aircraft pair as traffic grows.
+
+The original same-time classification task was not a fair test of graph context: current lateral and vertical separations were both model inputs and the direct rules defining the positive class. A classifier could therefore reconstruct the answer from those inputs without learning future risk or using surrounding-aircraft information. The project reframed the target as future conflict onset and retained the six-feature logistic regression as the main reference, while also reporting a four-feature variant without the two label-defining distances.
+
+### Future-conflict target and data
+
+The provisional target is whether a pair that is not already within the limits at prediction time enters **both 5 NM lateral and 1,000 ft vertical separation during the next 60 seconds**. A positive requires an observed later paired state with at least one new aircraft position report. A negative requires observation through the full horizon without a paired-observation gap exceeding 30 seconds; insufficient follow-up, excessive tracking gaps, ongoing conflicts and unknown current separation are excluded rather than called negative. These are rule-defined proximity labels, not confirmed collision events, and the horizon and thresholds still need professor confirmation.
+
+The project cleaned five Southern California ADS-B sessions, retained repeated position reports across snapshots, and separated whole sessions chronologically: the September 25 backfill and October 7 morning sessions for training, the October 7 2:30 PM session for validation, and the October 7 7:39 PM session for test. Training-only scaling, validation-only configuration/threshold selection, prediction-time-only model inputs, and a shared eligible-pair set were used to reduce leakage. The test set contains **105,856 candidate pair-snapshot rows and 1,577 positives (1.49%)**. Some aircraft-pair identities recur across splits, so this is not a test of entirely unseen pairs.
+
+### Models and candidate graph
+
+The logistic-regression baseline uses six current pair features: lateral separation, vertical separation, closing speed, bearing difference, log time to closest approach, and a closest-approach availability flag. GraphSAGE uses the same candidate pairs and six pair features, plus aircraft node features and a sparse interaction graph. Nodes are aircraft; unique undirected candidate edges connect aircraft within 15 NM using a BallTree haversine search. GraphSAGE computes contextualized aircraft embeddings and an edge classifier scores each candidate pair.
+
+The 15 NM candidate rule retained **20,205 of 20,224 positive forecast rows (99.91%)** across all splits. It retained every positive episode at least once and 99.69% at the episode's first warning snapshot. There were 19 missed positive rows overall; the test split had 100% candidate recall. However, the radius was selected after examining all sessions, including test, so the test candidate-recall result is not fully independent. Labels also only cover pairs initially within 50 NM.
+
+### Prediction, ranking, alerts, and lead time
+
+The main test comparison uses thresholds selected on validation: **0.1557** for logistic regression and **0.9340** for GraphSAGE, both using the project's 5:1 miss-to-false-alarm cost rule.
+
+| Model | Precision | Recall | F1 | Average precision | Recall@5 | Recall@10 |
+|---|---:|---:|---:|---:|---:|---:|
+| Logistic regression (6 features) | 0.383 | 0.695 | 0.494 | 0.439 | 0.285 | 0.478 |
+| GraphSAGE | 0.264 | 0.720 | 0.386 | 0.244 | 0.115 | 0.272 |
+
+Recall@K ranks pairs separately within each of 166 test snapshots and counts repeated pair appearances as separate pair-snapshot cases. At the selected thresholds, logistic regression produced **352 false-positive alert episodes**, or **117.3 per 10-minute window** averaged over three windows; GraphSAGE produced **452**, or **150.7 per window**. Alerts for an unordered aircraft pair within 30 seconds are grouped into one alert episode. The final 10-minute window is partial.
+
+Exact conflict onset is not stored in the target files. For an approximate lead-time evaluation, the first observed snapshot at which a pair breaches both separation limits is used as onset, and repeated breach snapshots are grouped with a 30-second gap rule. A thresholded positive alert is matched to the next observed onset for that pair within 60 seconds; multiple qualifying predictions for one pair/onset count once, using the earliest qualifying alert. Of 460 observed onset episodes in the candidate set, logistic regression detected 300 with a mean estimated lead of **41.4 seconds**, while GraphSAGE detected 312 with a mean of **41.6 seconds**. These are sampled-snapshot estimates, not continuous-time onset measurements. No exact time-to-conflict is predicted or reported: the models classify onset within 60 seconds, and the ranking output includes no separate time-to-conflict model.
+
+The ranked output includes rank, aircraft IDs, predicted probability, current lateral/vertical separation, and the actual held-out future-conflict label. In the illustrative shared snapshot in Phase 8, four of logistic regression's top five were positive within 60 seconds, compared with one of GraphSAGE's top five. That is one example, not an aggregate ranking result; the Recall@K table above is the aggregate comparison.
+
+### Computational practicality and scaling
+
+Across 998 real-data snapshots, the 15 NM sparse graph averaged **219.5 aircraft, 1,354 candidate edges, 11.3 neighbors per aircraft, and about 5.2% of all possible pairs**. Candidate-generation recall is high, but not perfect across all sessions.
+
+The held-out session contains only 152–173 aircraft, so larger sizes were benchmarked on fixed-seed synthetic scenarios, not real traffic. Seven repeated CPU runs per scenario gave:
+
+| N | Exhaustive pairs | Sparse edges | Exhaustive end-to-end | Sparse end-to-end |
+|---:|---:|---:|---:|---:|
+| 100 | 4,950 | 65 | 21.1 ± 1.7 ms | 18.8 ± 1.7 ms |
+| 250 | 31,125 | 376 | 36.7 ± 1.3 ms | 20.3 ± 1.6 ms |
+| 500 | 124,750 | 1,337 | 121.6 ± 6.1 ms | 25.1 ± 3.2 ms |
+| 1,000 | 499,500 | 5,418 | 554.2 ± 7.4 ms | 36.4 ± 2.4 ms |
+
+The benchmark times pair/graph construction and model inference end to end; details, separate timings, run variability, and the count/runtime plot are in the Phase 9 tables and [`data/processed/graphsage_tuning/scaling_benchmark.png`](data/processed/graphsage_tuning/scaling_benchmark.png). These synthetic timings are runtime evidence only. They are implementation-, hardware-, spatial-density-, and 15 NM radius-dependent, and do not establish predictive quality at those sizes.
+
+### Limitations
+
+- The test metrics come from one roughly 30-minute session on October 7; the broader data consists of only five sessions, with a September 25 backfill and four samples from one day. It does not support strong conclusions across dates, seasons, regions, or operational conditions.
+- The label encodes chosen proximity thresholds; it is not an independently verified safety outcome. The 60-second horizon, 5 NM / 1,000 ft thresholds, 15 NM candidate radius, and 5:1 error cost remain provisional.
+- Irregular sampling, repeated position reports, and tracking gaps affect onset and label certainty. Excessive gaps create unknown labels, while discrete observations make observed onset times approximate.
+- Some pair identities recur across train and test. Whole sessions are separated, but the evaluation does not establish generalization to entirely unseen pairs or aircraft.
+- Candidate selection missed 19 positive rows across the full dataset, and pairs beyond the 50 NM labeling range were not evaluated. The radius was chosen using all sessions, limiting the independence of the candidate-recall estimate.
+- The benchmark's larger scenarios are synthetic and lack labels. They support a runtime comparison only, not a claim that prediction quality holds at N=250–1,000.
+- GraphSAGE's probabilities and validation threshold differ in scale from logistic regression's; threshold values are not directly comparable as quality scores.
+
+### Conclusion
+
+**Does surrounding-traffic context improve future-conflict detection or ranking?** Not overall in this experiment. GraphSAGE has slightly higher thresholded recall (0.720 vs. 0.695) and detects 12 more estimated onset episodes, but its precision, F1, average precision, Recall@5, and Recall@10 are all lower than the six-feature logistic-regression baseline. Its mean estimated lead time is nearly the same. Therefore, these results do not show that surrounding-traffic context improves overall prediction quality or ranking on this dataset; the modest recall gain comes with more false alerts.
+
+**Does the sparse-graph pipeline provide practical computational benefits?** The controlled benchmarks show a substantial measured runtime and candidate-count advantage as N grows under the tested synthetic spatial distribution: at N=1,000, it evaluated 5,418 edges rather than 499,500 pairs and completed in 36.4 ms versus 554.2 ms end-to-end on this machine. This is promising evidence of computational practicality, not proof of production readiness or real-world performance at 1,000 aircraft. The conclusion is limited by the short, single-region dataset, rule-defined labels, the provisional candidate radius, and the synthetic nature of larger benchmark scenarios.
+
+### Reproducibility
+
+From the project root, run `python -m src.evaluation.compare_models`, `python -m src.evaluation.ranked_conflicts`, and `python -m src.evaluation.benchmark_scaling` to regenerate the Phase 7 metrics, Phase 8 ranked output, and Phase 9 runtime tables/plot. Model training and test predictions are reproduced with the Phase 5 and Phase 6 commands documented above. Generated CSVs, model files, and plots are saved under `data/processed/` and `models/`; the input sessions must be available to rebuild them.
+
+## Phases 7–10 in Simple Words
+
+### Phase 7 — Evaluate Prediction Quality and Ranking
+
+Phase 7 compares logistic regression and GraphSAGE on the same held-out test pairs. It reports how well each model finds and ranks future conflicts, how many false alerts it produces, and how early it warns before an observed conflict.
+
+### Phase 8 — Create the Ranked Conflict Output
+
+Phase 8 sorts candidate aircraft pairs from most to least likely to enter a conflict. The output shows each pair, its probability, current separation, and whether a conflict actually followed; it does not claim an exact time-to-conflict.
+
+### Phase 9 — Benchmark Computational Practicality and Scaling
+
+Phase 9 measures how candidate counts and runtimes change as the number of aircraft grows. Larger traffic sizes use clearly labeled synthetic scenarios, so those results show runtime only and not prediction quality.
+
+### Phase 10 — Write the Results and Conclusion
+
+Phase 10 brings the methods, measured results, tables, plots, and limitations together into a final report. It concludes that GraphSAGE did not improve overall prediction quality here, while the sparse pipeline was faster in the tested synthetic scaling scenarios.
+
+## Weeks 11–12 — TFT Ablations and Interpretation
+
+- **Week 11:** Compared the full TFT with fixed equal variable weights and a 15-frame encoder; the no-static-covariates variant was deferred. On the held-out test set, the full TFT had average precision (AP) **0.947**. Equal weighting reduced AP to **0.933** (paired aircraft-pair bootstrap difference −0.0139; 95% CI −0.0224 to −0.0073), while the 15-frame model had similar AP (**0.948**; difference +0.0005; 95% CI −0.0052 to +0.0060).
+- **Week 12:** Extracted attention and variable-selection scores for 2,000 class-stratified validation windows, aggregated them into charts, and compared the top and bottom prediction-probability quartiles. Vertical-separation selection weight averaged **0.279** in the high-risk group versus **0.186** in the low-risk group. All 500 high-risk windows were positive under the TFT's six-observation target, and 441 were already risky at input end. These are exploratory model-behavior results from a balanced sample, not causal findings or estimates of natural prevalence; distance features also define the label. Figures and tables are under `data/processed/week12_interpretability/`.
+
+## Week 13, Step 1: Choosing the time windows
+
+For the drift analysis, I kept the same train, validation, and test split used
+in the earlier experiments. Each window below is one collection session.
+
+| Session | Used for | First snapshot (UTC) | Last snapshot (UTC) | Snapshots |
+|---|---|---|---|---:|
+| September 25 backfill | Training reference | 2026-09-25 21:38:50 | 2026-09-25 22:36:50 | 349 |
+| October 7 morning | Training reference | 2026-10-07 13:39:49 | 2026-10-07 14:09:57 | 167 |
+| October 7 late morning | Training reference | 2026-10-07 17:18:24 | 2026-10-07 17:48:22 | 145 |
+| October 7 afternoon | Performance baseline (validation) | 2026-10-07 21:30:49 | 2026-10-07 22:00:47 | 168 |
+| October 7 evening | Later comparison (test) | 2026-10-08 02:39:07 | 2026-10-08 03:09:18 | 169 |
+
+The three training sessions will be combined as the reference for comparing
+features. They are separate sessions, so the gaps between them are not treated
+as collected data. The table shows the first and last snapshot in each
+session; it does not mean there is a snapshot at every instant between them.
+
+The afternoon validation session is the first held-out session with known
+labels, so it will be the baseline for performance. The evening test session
+will be the later comparison. Both were held out from training, but validation
+was used for model selection and test results have already been examined.
+Neither should be described as a new, untouched evaluation set.
+
+The future-conflict label manifest lists 3,197 positive and 1,158,185 negative
+pair rows for the validation session, and 1,577 positive and 660,419 negative
+rows for the test session. These counts exclude unknown and excluded labels,
+but come before model-specific candidate and history filtering. The final
+evaluation may therefore use fewer rows. TFT also uses a different training
+target and a 30-frame input history, so the shared evaluation must account
+for target alignment and available history.
+
+The full window list is in
+[`week13_drift_windows.csv`](experiments/eda/week13_drift_windows.csv).
+It was created from the saved frame split, the future-label manifest, and the
+session timestamps using [`week13_windows.py`](src/evaluation/week13_windows.py).
+The script checks the split assignments, time order, session overlap, label
+files, and known held-out label counts. To regenerate the list without
+overwriting the existing file:
+
+```powershell
+python -m src.evaluation.week13_windows --output experiments\eda\week13_drift_windows_new.csv
+```
+
+Step 1 only defined the windows. There is only one later held-out session,
+which limits what we can conclude from a comparison.
+
+### Week 13, Step 2: Comparing feature distributions
+
+I compared each held-out session with the three training sessions combined.
+The comparison covers the six GraphSAGE aircraft features, the six features
+of its 15 NM candidate pairs, and the same six pair features for observations
+within 50 NM. The 50 NM observations are relevant to TFT, but they are not
+the exact set of 30-frame TFT input windows.
+
+For continuous features, I used two measures:
+
+- **KS distance** compares the shapes of the distributions. Zero means the
+  sampled distributions match; the maximum possible value is one.
+- **Wasserstein distance** describes how far the distributions have shifted,
+  in the feature's own units.
+
+For `has_cpa`, which is a yes/no feature, I compared the percentage of rows
+with a value of one instead. Aircraft track is represented by its sine and
+cosine, as in GraphSAGE, rather than comparing raw compass angles. The
+`log_time_to_cpa` values include the model's capped value for unavailable
+closest approaches, so it is useful to read that result alongside `has_cpa`.
+
+The files are large, so I used a reproducible random sample of up to 100,000
+rows for each population and period, with seed 42. Every eligible row had
+the same chance of selection. The reference combines training rows, so longer
+or busier sessions contribute more. Aircraft and pairs can appear in many
+snapshots; these rows are not independent encounters.
+
+| Population | Training rows | Validation rows | Test rows |
+|---|---:|---:|---:|
+| GraphSAGE aircraft observations | 151,895 | 39,740 | 27,332 |
+| GraphSAGE 15 NM candidate pairs | 994,404 | 227,642 | 128,735 |
+| 50 NM pair observations | 6,568,524 | 1,352,992 | 763,009 |
+
+All validation and test aircraft observations were used; the other
+populations were sampled down to 100,000 rows per period. The GraphSAGE
+comparison includes usable nodes and candidate edges before filtering for
+known future labels. The 50 NM comparison uses prepared pair observations
+before sequence-window construction and without SMOTE. These choices let us
+look at current input features, but the populations are not identical to the
+examples used for final model scoring.
+
+The largest continuous-feature KS distance in each group was:
+
+| Population | Validation: feature and KS | Test: feature and KS |
+|---|---|---|
+| GraphSAGE aircraft | Longitude: 0.061 | Speed: 0.121 |
+| GraphSAGE 15 NM pairs | Bearing difference: 0.020 | Bearing difference: 0.044 |
+| 50 NM pairs | Vertical separation: 0.055 | Vertical separation: 0.085 |
+
+For example, sampled mean aircraft speed was 110.18 m/s in the training
+reference and 128.02 m/s in the test session. Its Wasserstein distance was
+18.18 m/s. For `has_cpa`, the test-session proportion was about 3.06
+percentage points higher than the training reference for 15 NM pairs and
+3.02 points higher for 50 NM pairs. The corresponding validation differences
+were 0.42 and 0.76 points.
+
+![Feature-distribution comparison](experiments/figures/week13_feature_drift.png)
+
+The chart shows KS distances for continuous features; the binary `has_cpa`
+comparison is in the results table. The chart's horizontal axis is zoomed in
+to make the observed differences easier to see; the full possible KS range
+is 0 to 1.
+
+The [full results](experiments/eda/week13_feature_drift/feature_drift.csv)
+include both measures, sample sizes, means, medians, and the binary rate
+changes. They are estimates from one fixed sample, not significance tests.
+With repeated observations and only two held-out sessions, these differences
+do not establish a cause or tell us whether prediction performance degraded.
+That comparison comes in the next steps.
+
+To repeat the analysis without overwriting the existing output:
+
+```powershell
+python -m src.evaluation.week13_feature_drift --output-dir experiments\eda\week13_feature_drift_repeat --figure experiments\figures\week13_feature_drift_repeat.png
+```
+
+The script is [`week13_feature_drift.py`](src/evaluation/week13_feature_drift.py).
+It needs the original session and future-label files, which are kept outside
+Git.
+
+### Week 13, Step 3: Evaluating the trained models
+
+I evaluated the existing GraphSAGE and TFT models on the two held-out
+sessions from Step 1. The three training sessions remain the feature
+reference; I did not treat them as new held-out evaluation windows.
+
+I reused the predictions saved for the earlier Week 10 comparison: the
+five-epoch, 64-hidden-dimension GraphSAGE checkpoint and the Week 9 TFT
+checkpoint from epoch 9. Neither model was retrained, and the full sessions
+were not scored again. To check the saved scores, I ran the checkpoints on
+selected examples: three GraphSAGE snapshots from each session and 60 TFT
+windows from each session. The scores matched the saved values within
+0.00001. This was a spot check, not a repeat of every prediction.
+
+For a fair comparison, I kept only aircraft-pair snapshots scored by both
+models and used the same `future_conflict` label for both. The shared
+evaluation harness then calculated the metrics below. The GraphSAGE threshold
+was **0.9339785** and the TFT threshold was **0.7762741**. Both were already
+chosen on validation using the project's 5:1 missed-conflict-to-false-alarm
+cost rule, and the same thresholds were applied to the test session.
+
+| Window | Model | Shared pairs | Positive pairs | Precision | Recall | F1 | Average precision | AUROC |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Validation | GraphSAGE | 85,023 | 1,324 | 0.252 | 0.710 | 0.372 | 0.227 | 0.969 |
+| Validation | TFT | 85,023 | 1,324 | 0.519 | 0.871 | 0.650 | 0.769 | 0.995 |
+| Test | GraphSAGE | 52,549 | 791 | 0.241 | 0.707 | 0.359 | 0.218 | 0.970 |
+| Test | TFT | 52,549 | 791 | 0.525 | 0.850 | 0.649 | 0.789 | 0.995 |
+
+These are pair-snapshot rows, not independent conflict events. The shared
+set covers about 45.6% of GraphSAGE's labeled validation pairs and 49.6% of
+its labeled test pairs; other pairs did not have a matching TFT window. The
+two models were originally trained with different target definitions. On the
+shared rows, their target labels disagree for 275 validation rows and 137
+test rows. The table consistently uses the GraphSAGE future-conflict label,
+so the TFT results here are not the same as its results on its original target.
+
+Validation was used to choose the checkpoints and thresholds, so its
+threshold-based results are optimistic as an independent performance
+estimate. The test session was also examined in earlier work. These are not
+results from fresh, untouched sessions, and there is only one later held-out
+window. Step 4 will look at the change relative to the validation baseline;
+this table alone does not establish that feature drift caused any change.
+
+The [complete metrics](experiments/eda/week13_model_evaluation.csv) include
+confusion counts and false-positive and false-negative rates. The
+[evaluation metadata](experiments/eda/week13_model_evaluation_metadata.json)
+records the input hashes, thresholds, overlap, and target agreement. To
+recalculate the table from the saved predictions without overwriting it:
+
+```powershell
+.\.venv\Scripts\python.exe -m src.evaluation.week13_model_evaluation --output experiments\eda\week13_model_evaluation_repeat.csv --metadata experiments\eda\week13_model_evaluation_metadata_repeat.json
+```
+
+The script is [`week13_model_evaluation.py`](src/evaluation/week13_model_evaluation.py).
+The saved checkpoints and prediction files are Git-ignored and must be kept
+separately to reproduce this evaluation.
+
+### Week 13, Step 4: Comparing performance over time
+
+I compared the validation baseline with the later test session using the
+shared-pair results from Step 3. The models and their decision thresholds
+stayed the same. In the table, the change is **test minus validation**,
+expressed in percentage points. For precision, recall, F1, average precision,
+and AUROC, higher is better. For the two error rates, lower is better.
+
+| Metric | GraphSAGE validation | GraphSAGE test | Change (points) | TFT validation | TFT test | Change (points) |
+|---|---:|---:|---:|---:|---:|---:|
+| Precision | 0.2523 | 0.2406 | -1.16 | 0.5187 | 0.5250 | +0.63 |
+| Recall | 0.7100 | 0.7067 | -0.33 | 0.8708 | 0.8496 | -2.13 |
+| F1 | 0.3723 | 0.3590 | -1.33 | 0.6501 | 0.6490 | -0.12 |
+| Average precision | 0.2268 | 0.2175 | -0.93 | 0.7691 | 0.7890 | +1.99 |
+| AUROC | 0.9686 | 0.9701 | +0.15 | 0.9946 | 0.9946 | -0.0003 |
+| False negative rate | 0.2900 | 0.2933 | +0.33 | 0.1292 | 0.1504 | +2.13 |
+| False positive rate | 0.0333 | 0.0341 | +0.08 | 0.0128 | 0.0117 | -0.10 |
+
+Changes were calculated before rounding the displayed values. For example,
+GraphSAGE average precision fell by **0.93 percentage points**, or about
+**4.09% relative to its baseline**. TFT recall fell by **2.13 percentage
+points**, or about **2.44% relative to its baseline**, but its average
+precision increased by **1.99 points**. So the later results do not show a
+uniform decline across every metric.
+
+The project's normalised 5:1 error cost also increased: from **0.7109 to
+0.7393** for GraphSAGE and from **0.2908 to 0.3042** for TFT. Lower cost is
+better. This is a cost ratio, not a percentage-point measure.
+
+![Performance change across held-out windows](experiments/figures/week13_performance_change.png)
+
+In the figure, bars to the right mean a worse result and bars to the left
+mean an improvement. The figure reverses the sign for metrics where higher
+is better, so its direction differs from the raw change in the table.
+Normalised cost is not included in the figure.
+
+These are descriptive comparisons, not proof that drift caused the changes.
+The validation set was used for model and threshold selection, and the test
+set had already been examined. The sessions also contain different traffic:
+the positive rate in the shared rows was **1.56%** in validation and **1.51%**
+in test. Average precision and precision can be affected by prevalence.
+The rows contain repeated observations of aircraft pairs, and with only one
+later held-out session we cannot tell whether the changes would repeat on
+other days. No confidence intervals were calculated here.
+
+The [full comparison](experiments/eda/week13_performance_change.csv) includes
+unrounded values, raw changes, and relative changes. Its `degradation` column
+is positive for a worse result and negative for an improvement; a relative
+change is left blank if the baseline is zero. To regenerate without
+overwriting the existing files:
+
+```powershell
+python -m src.evaluation.week13_performance_change --output experiments\eda\week13_performance_change_repeat.csv --figure experiments\figures\week13_performance_change_repeat.png
+```
+
+The comparison script is
+[`week13_performance_change.py`](src/evaluation/week13_performance_change.py).
+
+### Week 13, Step 5: Aircraft positions and predicted risk
+
+For an illustrative example, I used the central ten minutes of the test
+session: **October 8, 2026, 02:49:12.5 to 02:59:12.5 UTC**. The figure shows
+the first snapshot in that interval, the one closest to its midpoint, and the
+last snapshot. I chose the times by their position in the session, not by
+looking for the highest risk scores. Three snapshots cannot show everything
+that happened during the ten minutes, and this one interval is not proof
+that the same pattern occurs in other sessions.
+
+![Aircraft positions and GraphSAGE scores](experiments/figures/week13_position_risk.png)
+
+Each grey dot is a usable aircraft position. A coloured line connects a pair
+whose saved GraphSAGE score is at or above the validation-selected threshold
+of **0.9339785**; white circles mark aircraft in those displayed pairs. The
+colour bar shows the score and starts at that threshold, not at zero. The top
+row shows the full observed area; the bottom row zooms in around the median
+aircraft position across the three snapshots, so some aircraft and lines are
+outside the zoom.
+
+| Snapshot (UTC) | Aircraft | Scored pairs | Pairs shown |
+|---|---:|---:|---:|
+| 02:49:19 | 167 | 785 | 31 |
+| 02:54:11 | 169 | 790 | 33 |
+| 02:59:11 | 152 | 573 | 28 |
+
+These are saved GraphSAGE scores, not TFT scores or confirmed conflicts. The
+plot includes only candidate pairs with known future-conflict labels from the
+earlier evaluation; pairs below the threshold and pairs without eligible saved
+scores are not shown. In particular, having no line does **not** mean an
+aircraft is safe. The scores should not be treated as calibrated real-world
+collision probabilities. The plot is a retrospective illustration, not a
+live warning system: it does not show altitude, aircraft trajectories, or
+what actually happened after each prediction.
+
+The [figure](experiments/figures/week13_position_risk.png) is in the figures
+folder, and the [example metadata](experiments/eda/week13_position_risk.json)
+records the times, counts, threshold, and input hashes. To regenerate without
+overwriting the existing files:
+
+```powershell
+python -m src.evaluation.week13_position_risk --figure experiments\figures\week13_position_risk_repeat.png --metadata experiments\eda\week13_position_risk_repeat.json
+```
+
+The script is [`week13_position_risk.py`](src/evaluation/week13_position_risk.py).
+It needs the saved test predictions and original test session, which are
+Git-ignored.
+
+## Week 14: Manuscript draft
+
+The [manuscript draft](paper/final_draft.md) brings together the methods and
+results through Week 13. It includes the comparison, ablations,
+interpretability and time-window analysis, along with their limitations.
+The earlier [midterm draft](paper/midterm_draft.md) remains unchanged.
+Final review and submission are Week 15 tasks.

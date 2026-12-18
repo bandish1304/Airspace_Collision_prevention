@@ -1,0 +1,141 @@
+{
+  "run": 2,
+  "scope": "Per-snapshot scoring with model-specific scaling/collation; excludes disk I/O, model loading, raw feature/history/graph construction, and threshold selection.",
+  "target": "Observed entry within 60 s; outside 5 NM and 1000 ft at input end. Observation gaps limit certainty of exact onset.",
+  "population": "Intersection of 15 NM GraphSAGE candidates and TFT 30-observation history-only eligible onset cases.",
+  "training_caveat": "TFT was trained on the next six observations, not the 60-second onset label. Other models were trained on 60-second onset.",
+  "validation_cases": 85523,
+  "validation_positives": 1448,
+  "test_cases": 52940,
+  "test_positives": 850,
+  "test_snapshots": 134,
+  "aircraft_per_snapshot_min": 152,
+  "aircraft_per_snapshot_mean": 161.82089552238807,
+  "aircraft_per_snapshot_max": 173,
+  "test_session": "states_socal_session_1791427160_07-39PM.csv",
+  "hardware": {
+    "platform": "Windows-11-10.0.26200-SP0",
+    "processor": "Intel64 Family 6 Model 126 Stepping 5, GenuineIntel",
+    "torch_threads": 1,
+    "threadpools": [
+      {
+        "user_api": "blas",
+        "internal_api": "openblas",
+        "num_threads": 1,
+        "prefix": "libscipy_openblas",
+        "filepath": "C:\\Users\\bandish1304\\Desktop\\Airspace collision prevention\\.venv\\Lib\\site-packages\\numpy.libs\\libscipy_openblas64_-63c857e738469261263c764a36be9436.dll",
+        "version": "0.3.31.188.0",
+        "threading_layer": "pthreads",
+        "architecture": "SkylakeX"
+      },
+      {
+        "user_api": "openmp",
+        "internal_api": "openmp",
+        "num_threads": 1,
+        "prefix": "vcomp",
+        "filepath": "vcomp140.dll (local path omitted)",
+        "version": null
+      },
+      {
+        "user_api": "blas",
+        "internal_api": "openblas",
+        "num_threads": 1,
+        "prefix": "libscipy_openblas",
+        "filepath": "C:\\Users\\bandish1304\\Desktop\\Airspace collision prevention\\.venv\\Lib\\site-packages\\scipy.libs\\libscipy_openblas-f07f5a5d207a3a47104dca54d6d0c86a.dll",
+        "version": "0.3.28",
+        "threading_layer": "pthreads",
+        "architecture": "SkylakeX"
+      },
+      {
+        "user_api": "openmp",
+        "internal_api": "openmp",
+        "num_threads": 1,
+        "prefix": "libiomp",
+        "filepath": "C:\\Users\\bandish1304\\Desktop\\Airspace collision prevention\\.venv\\Lib\\site-packages\\torch\\lib\\libiomp5md.dll",
+        "version": null
+      },
+      {
+        "user_api": "openmp",
+        "internal_api": "openmp",
+        "num_threads": 1,
+        "prefix": "libiomp",
+        "filepath": "C:\\Users\\bandish1304\\Desktop\\Airspace collision prevention\\.venv\\Lib\\site-packages\\torch\\lib\\libiompstubs5md.dll",
+        "version": null
+      }
+    ]
+  },
+  "versions": {
+    "python": "3.12.5",
+    "torch": "2.14.1+cpu",
+    "sklearn": "1.9.1"
+  },
+  "version_caveat": "The TFT checkpoint includes scikit-learn 1.6.1 scalers loaded with 1.9.1; fresh scores were checked against saved predictions. Cross-version loading is not officially supported.",
+  "tft_collation": "Fitted scaler feature names are preserved when constructing model inputs, preventing repeated feature-name warnings.",
+  "tft_batch_size_max": 1024,
+  "warmup": "First snapshot scored once per model, excluded from timing.",
+  "score_reference_max_absolute_error_limit": 1e-05,
+  "model_sha256": {
+    "logreg": "5f7e417fcaf974f58546835f74699a9652abcdefd555c7c26f37c9cf2e54502d",
+    "graphsage": "134ed43ebc9d5c6545cc7ec75771f42a67f592877f5d57e60ad8f3cfcda54685",
+    "tft": "0b82133b90e83f6ef851f0608467c1c618ae2265f0a751172220fc90f1d8d610"
+  },
+  "results": [
+    {
+      "model": "Logistic regression",
+      "pairs": 52940,
+      "positives": 850,
+      "threshold": 0.1546236205920225,
+      "flagged": 1538,
+      "precision": 0.38751625487646296,
+      "recall": 0.7011764705882353,
+      "f1": 0.4991624790619765,
+      "average_precision": 0.42775822543405617,
+      "recall_at_5": 0.3611764705882353,
+      "precision_at_5": 0.46026986506746626,
+      "recall_at_10": 0.6023529411764705,
+      "precision_at_10": 0.3843843843843844,
+      "seconds": 0.5645056001667399,
+      "ms_per_snapshot": 4.2127283594532825,
+      "max_saved_score_error": 3.2732850557826154e-07,
+      "saved_threshold_decision_changes": 0
+    },
+    {
+      "model": "GraphSAGE",
+      "pairs": 52940,
+      "positives": 850,
+      "threshold": 0.9339784979820251,
+      "flagged": 2399,
+      "precision": 0.2551062942892872,
+      "recall": 0.72,
+      "f1": 0.3767313019390582,
+      "average_precision": 0.23324098509029625,
+      "recall_at_5": 0.1564705882352941,
+      "precision_at_5": 0.19940029985007496,
+      "recall_at_10": 0.3941176470588235,
+      "precision_at_10": 0.2515015015015015,
+      "seconds": 2.2985809000674635,
+      "ms_per_snapshot": 17.153588806473607,
+      "max_saved_score_error": 5.960464477539063e-08,
+      "saved_threshold_decision_changes": 0
+    },
+    {
+      "model": "TFT",
+      "pairs": 52940,
+      "positives": 850,
+      "threshold": 0.7762741,
+      "flagged": 1343,
+      "precision": 0.5435591958302308,
+      "recall": 0.8588235294117647,
+      "f1": 0.6657546739626083,
+      "average_precision": 0.8010787405370771,
+      "recall_at_5": 0.591764705882353,
+      "precision_at_5": 0.7541229385307346,
+      "recall_at_10": 0.8294117647058824,
+      "precision_at_10": 0.5292792792792793,
+      "seconds": 85.50605020002695,
+      "ms_per_snapshot": 638.1048522390071,
+      "max_saved_score_error": 6.344262390156619e-06,
+      "saved_threshold_decision_changes": 0
+    }
+  ]
+}

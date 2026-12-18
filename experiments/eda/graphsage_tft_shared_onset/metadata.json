@@ -1,0 +1,43 @@
+{
+  "target": "Observed entry within 60 seconds; pair outside 5 NM and 1000 ft at prediction time.",
+  "population": "Shared 15 NM graph candidates with eligible 30-observation TFT history.",
+  "threshold_policy": "Each model and seed uses 5:1 cost threshold selected on the same validation subset.",
+  "seed_policy": "All five existing checkpoints per ablation are included; not selected by test performance.",
+  "tft_training_caveat": "TFT was trained on the next six observations, not the 60-second onset target.",
+  "other_caveats": "Previously examined test session; positive tracking gaps can obscure actual first entry; seed variability does not measure new-session variability.",
+  "counts": {
+    "validation": {
+      "pairs": 85523,
+      "positives": 1448,
+      "snapshots": 138
+    },
+    "test": {
+      "pairs": 52940,
+      "positives": 850,
+      "snapshots": 134
+    }
+  },
+  "checkpoint_sha256": {
+    "full_neighbor_seed42_layers2_hidden64_best.pt": "d9ce673400df8c720eaf6b5aa4ee7954f431782e676a38a56274856e804e7dae",
+    "full_neighbor_seed43_layers2_hidden64_best.pt": "eb8e061579a66f04fd4493c4003bfa8d115a1d80a142c4d7ca8357d06dbfe23e",
+    "full_neighbor_seed44_layers2_hidden64_best.pt": "715d9382c22289f94321015d7ba64857701cd0715e0fd25312bdc89740050ff3",
+    "full_neighbor_seed45_layers2_hidden64_best.pt": "be46a3c1e6c1c0e82ec43c95ffee933b88d451bfd86df505374566d52369a57f",
+    "full_neighbor_seed46_layers2_hidden64_best.pt": "dbab23a341c6da300322e022068bdc0dd32a3d8569c64512f2fd9667c4d45c34",
+    "no_message_passing_seed42_layers2_hidden64_best.pt": "41c17cfc05e464ebc67f8401ceddf9919a1e36ae875e5d25ff3b3cc691fd7ba3",
+    "no_message_passing_seed43_layers2_hidden64_best.pt": "3f258288ee6eebd350f22289e389ab72d15173a0938fc17f80b17d0921a8d52f",
+    "no_message_passing_seed44_layers2_hidden64_best.pt": "f1b398a8dd1afb360a345fcfaa6a7fa893dce94005cc68046713b90d1fe957dc",
+    "no_message_passing_seed45_layers2_hidden64_best.pt": "84ca57d3932a2ada3886df12a80d68fd2db29eb7b5fa0c9b32e6a53386377675",
+    "no_message_passing_seed46_layers2_hidden64_best.pt": "be314792c951091e4249766f06287cd7faca2e81e9230c614fdc95230be6f5c2",
+    "pair_only_seed42_layers2_hidden64_best.pt": "4880132171c30fac93d6197066779e2c752f6769894dbbb90e6c51d1da6f012e",
+    "pair_only_seed43_layers2_hidden64_best.pt": "78b4c9e1124559ce73d0b0189ebf79a3e1ec2ac6b1f8a66f2a178afae67ef3fd",
+    "pair_only_seed44_layers2_hidden64_best.pt": "46bbb22c66e7a4529a9c019173fca3a43ba2340caa5101f200ebe54ec1ac9c8a",
+    "pair_only_seed45_layers2_hidden64_best.pt": "508500e004b00513ab22006fde49574031f360aa595cdb620d0469150c8c7a83",
+    "pair_only_seed46_layers2_hidden64_best.pt": "348f3da045d946eb630a5d569f39a6d722d0f313db806ac5c24470fb368cf283"
+  },
+  "source_sha256": {
+    "manifest": "05aa131abef8d38a9a5141d2886241cc3c5d69ca0f6e2e0ba17209fef86104a6",
+    "tft_checkpoint": "0b82133b90e83f6ef851f0608467c1c618ae2265f0a751172220fc90f1d8d610",
+    "tft_validation_predictions": "f6b63dd7752ce75f9803790c5c597bf809b273bcc26bcb4b879fc0e811395501",
+    "tft_test_predictions": "639347aeb0f17b6e3abca75598acab4f1038c89fb9f2d88dacd1eb6d6e3dac69"
+  }
+}

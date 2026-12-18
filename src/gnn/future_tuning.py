@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import random
 import argparse
+import time
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +17,7 @@ from src.evaluation.future_label_splits import DEFAULT_MANIFEST_PATH, PROJECT_RO
 from src.features.model_inputs import MODEL_FEATURES
 from src.gnn.data import FeatureScaler, NODE_FEATURES, sparse_snapshot_to_graph
 from src.gnn.model import GraphSAGEEdgeClassifier
+from src.graph.sparse_graph import CANDIDATE_RADIUS_NM
 
 OUTPUT_DIR = PROJECT_ROOT / "data" / "processed" / "graphsage_tuning"
 CONFIGS = [
@@ -62,7 +64,11 @@ def verify_candidate_pair_alignment(graphsage: pd.DataFrame, logistic_regression
         )
 
 
-def load_graphs(split: str) -> list:
+def load_graphs(
+    split: str,
+    message_radius_nm: float = CANDIDATE_RADIUS_NM,
+    build_times: list[float] | None = None,
+) -> list:
     """Load sparse graphs with known future labels from one manifest split."""
     manifest = pd.read_csv(DEFAULT_MANIFEST_PATH)
     selected = manifest.loc[manifest["split"].eq(split)]
@@ -70,6 +76,13 @@ def load_graphs(split: str) -> list:
         raise ValueError(f"No labeled sessions are assigned to {split}.")
 
     graphs = []
+
+    def append_graph(snapshot, labels):
+        started = time.perf_counter()
+        graph = sparse_snapshot_to_graph(snapshot, labels, message_radius_nm)
+        if build_times is not None:
+            build_times.append(time.perf_counter() - started)
+        graphs.append(graph)
     label_columns = [
         "snapshot_time",
         "icao24_a",
@@ -100,17 +113,11 @@ def load_graphs(split: str) -> list:
             pending = combined.loc[combined["snapshot_time"] == last_time].copy()
             for timestamp, labels in complete.groupby("snapshot_time", sort=False):
                 if timestamp in state_groups.groups:
-                    graphs.append(
-                        sparse_snapshot_to_graph(
-                            state_groups.get_group(timestamp), labels
-                        )
-                    )
+                    append_graph(state_groups.get_group(timestamp), labels)
         if not pending.empty:
             timestamp, labels = pending["snapshot_time"].iloc[0], pending
             if timestamp in state_groups.groups:
-                graphs.append(
-                    sparse_snapshot_to_graph(state_groups.get_group(timestamp), labels)
-                )
+                append_graph(state_groups.get_group(timestamp), labels)
     if not graphs:
         raise ValueError(f"No labeled candidate graphs were found for {split}.")
     return graphs
